@@ -8,15 +8,15 @@
 <meta name="description" content="Прогноз від Білки для «Білки». Порівняння прогнозів глобальних моделей погоди для Білої Церкви: температура, вітер, тиск.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;0,600;0,700;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
 /* Ідея: діагностичний бюлетень. Головне - порівняти моделі між собою на одному полотні.
    Чорнило (ink) - середнє за моделями, кольорові лінії - окремі моделі, світла смуга - їхній розкид. */
 :root{
-  --bg:#f2f5f8; --surface:#ffffff; --ink:#12202e; --muted:#566677; --line:#d8e0e7; --soft:#e9eef3;
+  --bg:#fbe3d6; --surface:#ffffff; --ink:#12202e; --muted:#5f5650; --line:#efd6c8; --soft:#fdf0e8;
   --band:rgba(18,32,46,.08); --brand:#c8530f; --brand-ink:#ffffff; --brand-soft:#fdeadf; --sky:#97dcf8; --warn-bg:#fff4d6; --warn-ink:#6b4a00; --warn-line:#ecd28a;
   --m1:#1f6fb5; --m2:#0f9aa8; --m3:#2e9e5b; --m4:#8a5cc2; --m5:#c2377f;
-  --font:"Lora",Georgia,"Times New Roman",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  --font:"Onest",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
   --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
   --r:10px;
 }
@@ -34,8 +34,7 @@
 }
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 var(--font)}
-td,.tile .note,.tip .v,.chart-box text{font-variant-numeric:tabular-nums}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 var(--font);font-variant-numeric:tabular-nums}
 h1,h2,h3{text-wrap:balance;margin:0;line-height:1.2}
 a{color:inherit}
 button{font:inherit;color:inherit;cursor:pointer}
