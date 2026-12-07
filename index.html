@@ -67,14 +67,15 @@ button{font:inherit;color:inherit;cursor:pointer}
 
 /* картки-підсумок */
 main.wrap{padding-top:20px;padding-bottom:40px;display:flex;flex-direction:column;gap:20px}
-.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.tiles{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
 .tile{background:var(--surface);border:1px solid var(--line);border-top:4px solid var(--brand);border-radius:var(--r);padding:14px 16px;display:flex;flex-direction:column;gap:4px;min-width:0}
 .tile .lbl{font-size:13px;color:var(--brand);font-weight:600}
 .tile .big{font:500 30px/1.1 var(--mono);letter-spacing:-.02em;display:flex;align-items:center;gap:8px;white-space:nowrap}
 .tile .big small{font:500 14px var(--font);color:var(--muted);letter-spacing:0}
 .tile .note{font-size:13px;color:var(--muted)}
 .arr{width:22px;height:22px;fill:var(--ink);flex:none}
-@media (max-width:860px){.tiles{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:1060px){.tiles{grid-template-columns:repeat(3,1fr)}}
+@media (max-width:700px){.tiles{grid-template-columns:repeat(2,1fr)}}
 @media (max-width:380px){.tile .big{font-size:26px}}
 
 /* панель з графіком */
@@ -231,6 +232,7 @@ footer .wrap{display:flex;flex-direction:column;gap:4px}
     <div class="tile"><span class="lbl">Температура зараз</span><span class="big" id="tT">–</span><span class="note" id="tTn"></span></div>
     <div class="tile"><span class="lbl">Вітер зараз</span><span class="big" id="tW">–</span><span class="note" id="tWn"></span></div>
     <div class="tile"><span class="lbl">Тиск на рівні моря</span><span class="big" id="tP">–</span><span class="note" id="tPn"></span></div>
+    <div class="tile"><span class="lbl">Опади за добу</span><span class="big" id="tR">–</span><span class="note" id="tRn"></span></div>
     <div class="tile"><span class="lbl">Розбіжність моделей</span><span class="big" id="tS">–</span><span class="note" id="tSn"></span></div>
   </section>
 
@@ -243,6 +245,7 @@ footer .wrap{display:flex;flex-direction:column;gap:4px}
           <button type="button" data-v="W" aria-pressed="false">Вітер</button>
           <button type="button" data-v="D" aria-pressed="false">Напрям</button>
           <button type="button" data-v="P" aria-pressed="false">Тиск</button>
+          <button type="button" data-v="R" aria-pressed="false">Опади</button>
         </div>
         <div class="seg" role="group" aria-label="Горизонт прогнозу" id="segHz">
           <button type="button" data-hz="72" aria-pressed="false">3 доби</button>
@@ -286,6 +289,7 @@ footer .wrap{display:flex;flex-direction:column;gap:4px}
         <p><b>Товста лінія</b> - середнє за увімкненими моделями. <b>Світла смуга</b> - різниця між найтеплішою і найхолоднішою моделлю (або найбільшою і найменшою для іншої величини).</p>
         <p>Що ширша смуга, то менше моделі погоджуються. На перші дві доби вона вузька, далі помітно розширюється: так проявляється зростання помилки з часом прогнозу.</p>
         <p>Значення беруться з найближчого вузла сітки до міста, без поправки на висоту. Напрям вітру показує, звідки він дме, стрілка вказує, куди.</p>
+        <p><b>Опади</b> на графіку накопичуються від поточного моменту: лінія показує, скільки міліметрів випаде до цього часу. Сніг враховано у перерахунку на воду.</p>
       </div>
     </div>
   </section>
@@ -294,7 +298,7 @@ footer .wrap{display:flex;flex-direction:column;gap:4px}
 
 <footer>
   <div class="wrap">
-    <span>Дані прогнозів: Open-Meteo (ECMWF IFS, DWD ICON, NOAA GFS, Environment Canada GEM, UK Met Office).</span>
+    <span>Дані прогнозів: <a href="https://open-meteo.com/">Weather data by Open-Meteo.com</a> (ECMWF IFS, DWD ICON, NOAA GFS, Environment Canada GEM, UK Met Office). Прогноз оновлюється автоматично двічі на добу.</span>
     <span>Дослідницький проєкт «Використання технологій штучного інтелекту для метеорологічного прогнозування в умовах України».</span>
   </div>
 </footer>
@@ -321,7 +325,8 @@ var VARS = {
   T:{key:"temperature_2m",   label:"Температура",  unit:"°C",  dec:1},
   W:{key:"wind_speed_10m",   label:"Швидкість вітру", unit:"м/с", dec:1},
   D:{key:"wind_direction_10m",label:"Напрям вітру",unit:"°",   dec:0},
-  P:{key:"pressure_msl",     label:"Тиск",          unit:"гПа", dec:0}
+  P:{key:"pressure_msl",     label:"Тиск",          unit:"гПа", dec:0},
+  R:{key:"precip_cum",       label:"Опади, накопичені від зараз", unit:"мм", dec:1, src:"precipitation"}
 };
 var RUMBS = ["Пн","ПнСх","Сх","ПдСх","Пд","ПдЗх","Зх","ПнЗх"];
 var HOUR = 3600000;
@@ -363,15 +368,17 @@ function makeDemo(){
   function truthP(h){ return 1016+9*Math.sin(2*Math.PI*h/110+0.5)+4*Math.sin(2*Math.PI*h/47); }
   MODELS.forEach(function(m,mi){
     var r = rng(1000+mi*77+d0), ph=[r()*6.28,r()*6.28,r()*6.28,r()*6.28], bias=(r()-0.5)*1.2;
-    var T=[],W=[],D=[],P=[];
+    var T=[],W=[],D=[],P=[],Rn=[];
     for(var h=0;h<N;h++){
       var g=h/240, gg=Math.pow(g,0.8);
       T.push(truthT(h)+bias+gg*2.6*(Math.sin(2*Math.PI*h/83+ph[0])+0.5*Math.sin(2*Math.PI*h/41+ph[1]))+(r()-0.5)*0.3);
       W.push(Math.max(0.2,truthW(h)+(0.4+1.8*g)*Math.sin(2*Math.PI*h/57+ph[2])+(r()-0.5)*0.5));
       D.push(((truthD(h)+(8+48*g)*Math.sin(2*Math.PI*h/45+ph[3])+(r()-0.5)*10)%360+360)%360);
       P.push(truthP(h)+bias*1.5+(0.6+4.4*g)*Math.sin(2*Math.PI*h/66+ph[0])+(r()-0.5)*0.4);
+      var ev=Math.max(0,Math.sin(2*Math.PI*(h+ (r()-0.5)*6*g)/70+1.2+ph[1]*0.15*g)-0.55)*2.2+Math.max(0,Math.sin(2*Math.PI*h/37+ph[2]*0.3)-0.8)*1.5;
+      Rn.push(Math.round(Math.max(0,ev*(0.7+0.6*r()))*10)/10);
     }
-    ser[m.id] = {temperature_2m:T, wind_speed_10m:W, wind_direction_10m:D, pressure_msl:P};
+    ser[m.id] = {temperature_2m:T, wind_speed_10m:W, wind_direction_10m:D, pressure_msl:P, precipitation:Rn};
   });
   return {times:times, run:run, demo:true, ser:ser};
 }
@@ -397,10 +404,10 @@ function parseCSV(text){
   rows.forEach(function(r){
     if(r[ix.location_name]!==loc) return;
     var mid = r[ix.model], t = Date.parse(r[ix.date].replace(" ","T"));
-    if(!ser[mid]){ ser[mid]={}; Object.keys(VARS).forEach(function(k){ ser[mid][VARS[k].key]=new Array(times.length).fill(null); }); }
+    if(!ser[mid]){ ser[mid]={}; Object.keys(VARS).forEach(function(k){ ser[mid][VARS[k].src||VARS[k].key]=new Array(times.length).fill(null); }); }
     Object.keys(VARS).forEach(function(k){
-      var c = ix[VARS[k].key]; if(c==null) return;
-      var v = parseFloat(r[c]); ser[mid][VARS[k].key][pos[t]] = isNaN(v)?null:v;
+      var name = VARS[k].src||VARS[k].key, c = ix[name]; if(c==null) return;
+      var v = parseFloat(r[c]); ser[mid][name][pos[t]] = isNaN(v)?null:v;
     });
   });
   return {times:times, run:times[0], demo:false, ser:ser, loc:loc};
@@ -436,6 +443,15 @@ function nowIndex(){
   var best=0; for(var i=0;i<t.length;i++){ if(Math.abs(t[i]-n)<Math.abs(t[best]-n)) best=i; } return best;
 }
 function nowMs(){ return DATA.demo ? DATA.times[0] : Date.now(); }
+/* Опади: у файлі - сума за попередню годину (мм). Для графіка рахуємо накопичену суму від "зараз". */
+function hasPrecip(m){ var a=DATA.ser[m.id]&&DATA.ser[m.id].precipitation; return !!a && a.some(function(v){ return v!=null; }); }
+function buildCum(){
+  var i0=nowIndex();
+  MODELS.forEach(function(m){ var s=DATA.ser[m.id]; if(!s) return; var a=s.precipitation||[], c=new Array(DATA.times.length).fill(null);
+    if(hasPrecip(m)){ var acc=0; c[i0]=0; for(var i=i0+1;i<DATA.times.length;i++){ if(a[i]==null){ break; } acc+=a[i]; c[i]=acc; } }
+    s.precip_cum=c; });
+}
+function rainSum(m,a,b){ var arr=DATA.ser[m.id].precipitation; if(!arr) return null; var s=0; for(var i=a;i<=b;i++){ if(i>=arr.length||arr[i]==null) return null; s+=arr[i]; } return s; }
 
 /* ===== Картки ===== */
 function renderTiles(){
@@ -450,6 +466,13 @@ function renderTiles(){
   $("tP").innerHTML = p ? Math.round(p.mean)+" <small>гПа</small>" : "–";
   var pn = stat(Math.min(n-1,i0+24),"P",all);
   $("tPn").textContent = (p&&pn) ? "через добу: "+(pn.mean-p.mean>=0?"+":"−")+Math.abs(Math.round(pn.mean-p.mean))+" гПа" : "";
+  var rs=[]; all.forEach(function(m){ if(!hasPrecip(m)) return; var v=rainSum(m,i0+1,Math.min(n-1,i0+24)); if(v!=null) rs.push(v); });
+  if(rs.length){ var rm=rs.reduce(function(a,b){return a+b;},0)/rs.length, rmin=Math.min.apply(null,rs), rmax=Math.max.apply(null,rs);
+    var tq=[]; for(var ii=i0;ii<Math.min(n,i0+25);ii++){ var qq=stat(ii,"T",all); if(qq) tq.push(qq.mean); }
+    var snow = rm>=0.1 && tq.length && Math.max.apply(null,tq)<0.5;
+    $("tR").innerHTML = num(rm,1)+" <small>мм</small>"+(snow?' <small>сніг</small>':"");
+    $("tRn").textContent = rmax<0.1 ? "без опадів за всіма моделями" : "моделі: від "+num(rmin,1)+" до "+num(rmax,1)+" мм"+(snow?" (у перерахунку на воду)":"");
+  } else { $("tR").textContent="–"; $("tRn").textContent="немає даних"; }
   function avgSpread(end){ var a=[]; for(var i=Math.max(0,end-24);i<=Math.min(n-1,end);i++){ var q=stat(i,"T",all); if(q) a.push(q.spread); } return a.length ? a.reduce(function(x,y){return x+y;},0)/a.length : null; }
   var s72 = avgSpread(i0+72), s240 = avgSpread(n-1);
   $("tS").innerHTML = s72!=null ? num(s72,1)+" <small>°C</small>" : "–";
@@ -504,7 +527,7 @@ function draw(){
   var stats = []; for(var i=i0;i<=iend;i++) stats[i]=stat(i,vk,models);
   var lo=Infinity, hi=-Infinity;
   if(vk==="D"){ lo=0; hi=360; }
-  else { for(var j=i0;j<=iend;j++){ var q=stats[j]; if(q){ lo=Math.min(lo,q.lo); hi=Math.max(hi,q.hi); } } if(!isFinite(lo)){lo=0;hi=1;} var pad=(hi-lo)*0.06||1; lo-=pad; hi+=pad; if(vk==="W") lo=Math.max(0,lo); }
+  else { for(var j=i0;j<=iend;j++){ var q=stats[j]; if(q){ lo=Math.min(lo,q.lo); hi=Math.max(hi,q.hi); } } if(!isFinite(lo)){lo=0;hi=1;} var pad=(hi-lo)*0.06||1; lo-=pad; hi+=pad; if(vk==="W"||vk==="R") lo=Math.max(0,lo); if(vk==="R"){ lo=0; hi=Math.max(hi,2); } }
   var ticks = vk==="D" ? [0,90,180,270,360] : niceTicks(lo,hi,5);
   var y0=ticks[0], y1=ticks[ticks.length-1];
   function Y(v){ return mt + (1-(v-y0)/(y1-y0||1))*ph; }
@@ -616,10 +639,14 @@ function renderTable(){
   for(var i=i0;i<=iend;i++){
     if((i-i0)%S.step!==0) continue;
     if(S.step===24 && false) continue;
-    var st = stat(i,vk,models); if(!st) continue;
+    var st;
+    if(vk==="R"){ var vals=[]; models.forEach(function(m){ if(!hasPrecip(m)) return; var v=rainSum(m,i+1,i+S.step); if(v!=null) vals.push({m:m,v:v}); });
+      if(!vals.length) continue; var arr=vals.map(function(o){return o.v;}); st={vals:vals,mean:arr.reduce(function(a,b){return a+b;},0)/arr.length,spread:Math.max.apply(null,arr)-Math.min.apply(null,arr)};
+    } else { st = stat(i,vk,models); if(!st) continue; }
     rows.push({i:i,st:st}); maxSpr=Math.max(maxSpr,st.spread);
   }
-  var h = '<caption>'+VARS[vk].label+', '+u+'. Час: '+(tz==="UTC"?"UTC":"київський")+'.</caption><thead><tr><th scope="col">Час</th>';
+  var cap = vk==="R" ? 'Опади, мм: сума за '+S.step+' год після вказаного часу' : VARS[vk].label+', '+u;
+  var h = '<caption>'+cap+'. Час: '+(tz==="UTC"?"UTC":"київський")+'.</caption><thead><tr><th scope="col">Час</th>';
   models.forEach(function(m){ h += '<th scope="col"><i class="sw" style="background:'+colorOf(m)+'"></i>'+m.short+'</th>'; });
   h += '<th scope="col">Середнє</th><th scope="col">Розкид</th></tr></thead><tbody>';
   var prev=null;
@@ -628,7 +655,7 @@ function renderTable(){
     if(dk!==prev){ h += '<tr class="day"><td colspan="'+(models.length+3)+'">'+dayLong(t,tz)+'</td></tr>'; prev=dk; }
     h += '<tr><td>'+(S.step===24 ? dayShort(t,tz)+' '+hhmm(t,tz) : hhmm(t,tz))+'</td>';
     models.forEach(function(m){
-      var v = DATA.ser[m.id][key][r.i];
+      var v = vk==="R" ? (function(){ var o=r.st.vals.filter(function(x){return x.m===m;})[0]; return o?o.v:null; })() : DATA.ser[m.id][key][r.i];
       h += '<td>'+(v==null ? "–" : (vk==="D" ? arrow(v,"mini-arr")+Math.round(v)+"°" : num(v,d)))+'</td>';
     });
     var sp = r.st.spread;
@@ -636,7 +663,7 @@ function renderTable(){
     h += '<td class="spr">'+num(sp,vk==="D"?0:d)+'<span class="bar" style="width:'+Math.round(sp/(maxSpr||1)*48)+'px"></span></td></tr>';
   });
   $("tbl").innerHTML = h+'</tbody>';
-  $("tblTitle").textContent = "Таблиця: "+VARS[vk].label.toLowerCase();
+  $("tblTitle").textContent = "Таблиця: "+(vk==="R"?"опади":VARS[vk].label.toLowerCase());
 }
 
 /* ===== Керування ===== */
@@ -678,7 +705,7 @@ function init(){
   bindSeg("segTz","data-tz",function(v){ S.tz=v; refresh(); });
   bindSeg("segStep","data-step",function(v){ S.step=+v; renderTable(); });
   load().then(function(d){
-    DATA = d; setStatus(); renderTiles(); refresh();
+    DATA = d; buildCum(); setStatus(); renderTiles(); refresh();
     if(window.ResizeObserver){ var last=0; new ResizeObserver(function(){ var w=$("chart").clientWidth; if(Math.abs(w-last)>1){ last=w; draw(); } }).observe($("chartBox")); }
   });
 }
