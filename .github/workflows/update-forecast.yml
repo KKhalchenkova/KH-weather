@@ -1,0 +1,68 @@
+# Автоматичне оновлення сайту «Прогноз від Білки»
+# Двічі на добу GitHub сам запускає getMeteo_v3.py, отримує свіжі прогнози
+# п'яти глобальних моделей з Open-Meteo і публікує сайт разом з новим forecast.csv.
+# Якщо завантаження не вдалося, на сайті лишається попередній прогноз.
+
+name: Оновлення прогнозу
+
+on:
+  schedule:
+    # час UTC: 06:17 і 18:17 UTC = 08:17 і 20:17 за Києвом (взимку)
+    - cron: "17 6,18 * * *"
+  workflow_dispatch:        # кнопка "Run workflow" для ручного запуску
+  push:
+    branches: [main]        # і щоразу, коли ви змінюєте файли сайту
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Отримати файли репозиторію
+        uses: actions/checkout@v4
+
+      - name: Встановити Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Встановити бібліотеки
+        run: pip install openmeteo-requests requests-cache retry-requests pandas
+
+      - name: Завантажити прогнози моделей
+        run: |
+          mkdir -p _site
+          python getMeteo_v3.py --stations stations_site.txt --output _site/forecast.csv
+
+      - name: Зібрати сайт
+        run: |
+          cp index.html _site/
+          [ -f logo.svg ] && cp logo.svg _site/ || true
+          echo "Рядків у forecast.csv: $(wc -l < _site/forecast.csv)"
+
+      - name: Налаштувати GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Підготувати сайт до публікації
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Опублікувати сайт
+        id: deployment
+        uses: actions/deploy-pages@v4
